@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,7 +38,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.ptrkhh.zkattendance.data.AppState
+import io.github.ptrkhh.zkattendance.data.Saved
 import io.github.ptrkhh.zkattendance.data.Status
+import io.github.ptrkhh.zkattendance.ui.dashboard.DashboardScreen
+import io.github.ptrkhh.zkattendance.ui.menu.HiddenNotice
+import io.github.ptrkhh.zkattendance.ui.menu.HidePeopleDialog
+import io.github.ptrkhh.zkattendance.ui.overview.OverviewScreen
+import io.github.ptrkhh.zkattendance.ui.records.RecordsQuerySaver
+import io.github.ptrkhh.zkattendance.ui.records.RecordsScreen
+import io.github.ptrkhh.zkattendance.ui.rules.RulesScreen
+import io.github.ptrkhh.zkattendance.ui.theme.PageColumn
+import io.github.ptrkhh.zkattendance.ui.theme.palette
+import io.github.ptrkhh.zkattendance.ui.today.TodayScreen
+import io.github.ptrkhh.zkattendance.ui.trend.TrendScreen
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -62,8 +75,8 @@ internal fun updatedLabel(atMillis: Long, nowMillis: Long): String {
 }
 
 /**
- * The top bar, the menu, and the bottom tabs (window under 600 dp) or the rail (600 dp or wider). The pages are
- * placeholders until the statistics screens arrive; the three menu items without a screen yet only have a hook.
+ * The top bar, the menu, and the bottom tabs (window under 600 dp) or the rail (600 dp or wider), with the statistics
+ * screens in the pages. "Hide people" and "How the numbers work" are handled here; the other two menu items only have a hook.
  */
 @Composable
 fun AppShell(
@@ -71,15 +84,28 @@ fun AppShell(
     permitted: Boolean,
     grace: Int,
     onGrace: (Int) -> Unit,
+    hideMin: Int,
+    onHideMin: (Int) -> Unit,
     onRefresh: () -> Unit,
     onTerminalConnection: () -> Unit,
-    onHidePeople: () -> Unit = {},
-    onHowNumbersWork: () -> Unit = {},
     onWritePunch: () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf("Today") }
+    var query by rememberSaveable(stateSaver = RecordsQuerySaver) { mutableStateOf(RecordsQuery()) }
+    var showRules by rememberSaveable { mutableStateOf(false) }
+    var hiding by rememberSaveable { mutableStateOf(false) }
+    val model = rememberStatsModel(state.saved, grace, hideMin)
+    val holder = rememberSaveableStateHolder()
+    // a name in Overview opens Records for that person and period
+    val onPerson = { uid: String, from: String, through: String -> query = RecordsQuery().forPerson(uid, from, through); page = "Records" }
+    // each page keeps its own filters and scroll position while another one is shown
+    val content = @Composable { destination: String ->
+        holder.SaveableStateProvider(destination) {
+            if (model == null) NoData(state.status) else Page(destination, model, query, { query = it }, onPerson) { hiding = true }
+        }
+    }
     val topBar = @Composable {
-        TopBar(state, permitted, grace, onGrace, onRefresh, onHidePeople, onHowNumbersWork, onTerminalConnection, onWritePunch)
+        TopBar(state, permitted, grace, onGrace, onRefresh, { hiding = true }, { showRules = true }, onTerminalConnection, onWritePunch)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 600.dp) {
@@ -92,7 +118,7 @@ fun AppShell(
                         }
                     }
                 },
-            ) { padding -> Placeholder(page, Modifier.padding(padding)) }
+            ) { padding -> Box(Modifier.padding(padding)) { content(page) } }
         } else {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail {
@@ -106,17 +132,54 @@ fun AppShell(
                         )
                     }
                 }
-                Scaffold(topBar = topBar) { padding ->
-                    Placeholder(if (page == "Records") page else "Dashboard", Modifier.padding(padding))
-                }
+                Scaffold(topBar = topBar) { padding -> Box(Modifier.padding(padding)) { content(if (page == "Records") page else "Dashboard") } }
+            }
+        }
+        if (hiding) HidePeopleDialog(hideMin, model?.hiddenHint ?: "", onHideMin) { hiding = false }
+        if (showRules) RulesScreen(grace) { showRules = false }
+    }
+}
+
+/** The statistics model for the saved read: made again every 30 s, as the terminal clock moves, and whenever the rules or the threshold change. */
+@Composable
+private fun rememberStatsModel(saved: Saved?, grace: Int, hideMin: Int): StatsModel? {
+    val tick by produceState(0L) {
+        while (true) {
+            delay(30_000)
+            value++
+        }
+    }
+    return remember(saved, grace, hideMin, tick) { saved?.let { StatsModel(it, grace, hideMin, terminalNow(it, System.currentTimeMillis())) } }
+}
+
+@Composable
+private fun Page(
+    destination: String, model: StatsModel, query: RecordsQuery, onQuery: (RecordsQuery) -> Unit,
+    onPerson: (String, String, String) -> Unit, onChangeHidden: () -> Unit,
+) {
+    when (destination) {
+        "Dashboard" -> DashboardScreen(model, onPerson, onChangeHidden)
+        else -> PageColumn {
+            HiddenNotice(model, onChangeHidden)
+            when (destination) {
+                "Today" -> TodayScreen(model)
+                "Overview" -> OverviewScreen(model, onPerson)
+                "Trend" -> TrendScreen(model)
+                else -> RecordsScreen(model, query, onQuery)
             }
         }
     }
 }
 
 @Composable
-private fun Placeholder(title: String, modifier: Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(title, style = MaterialTheme.typography.titleLarge) }
+private fun NoData(status: Status) {
+    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("No data yet", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (status is Status.Loading) "Reading the terminal. This takes a few seconds." else "Press Refresh to read the terminal, or check the terminal connection in the menu.",
+            style = MaterialTheme.typography.bodyMedium, color = palette.ink2,
+        )
+    }
 }
 
 @Composable

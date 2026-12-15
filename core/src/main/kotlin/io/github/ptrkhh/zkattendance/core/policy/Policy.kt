@@ -14,7 +14,7 @@ private const val THREE_PM = 54000
 private fun pad(n: Int) = n.toString().padStart(2, '0')
 
 // Numbers by value, then ids that are not numbers as strings (policy.js leaves those undefined).
-private val byUid = Comparator<String> { a, b ->
+val byUid = Comparator<String> { a, b ->
     val x = a.toDoubleOrNull()
     val y = b.toDoubleOrNull()
     when {

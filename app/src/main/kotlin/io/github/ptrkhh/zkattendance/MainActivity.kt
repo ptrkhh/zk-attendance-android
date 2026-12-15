@@ -5,12 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +24,8 @@ import io.github.ptrkhh.zkattendance.net.LOCAL_NETWORK_PERMISSION
 import io.github.ptrkhh.zkattendance.net.localNetworkGranted
 import io.github.ptrkhh.zkattendance.ui.AppShell
 import io.github.ptrkhh.zkattendance.ui.connection.ConnectionScreen
+import io.github.ptrkhh.zkattendance.ui.theme.AppTheme
+import io.github.ptrkhh.zkattendance.ui.theme.palette
 import kotlinx.coroutines.launch
 
 // FragmentActivity, not ComponentActivity: BiometricPrompt needs it.
@@ -47,7 +45,7 @@ class MainActivity : FragmentActivity() {
         if (!permitted && savedInstanceState == null) askPermission.launch(LOCAL_NETWORK_PERMISSION)
         setContent {
             AppTheme {
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = palette.paper) {
                     AppRoot(app.settings, app.repository, permitted, { askPermission.launch(LOCAL_NETWORK_PERMISSION) }, ::refresh)
                 }
             }
@@ -69,14 +67,10 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(), content = content)
-}
-
-@Composable
 private fun AppRoot(settings: Settings, repo: Repository, permitted: Boolean, onAllow: () -> Unit, onRefresh: () -> Unit) {
     var connecting by rememberSaveable { mutableStateOf(settings.host == null) }
     var grace by remember { mutableIntStateOf(settings.grace) }
+    var hideMin by remember { mutableIntStateOf(settings.hideMin) }
     val state by repo.state.collectAsState()
     if (connecting) {
         val hasHost = settings.host != null
@@ -90,10 +84,12 @@ private fun AppRoot(settings: Settings, repo: Repository, permitted: Boolean, on
         AppShell(
             state, permitted, grace,
             onGrace = { grace = it; settings.grace = it },
+            hideMin = hideMin,
+            onHideMin = { hideMin = it; settings.hideMin = it },
             // without the permission nothing can be read: the button asks for it
             onRefresh = if (permitted) onRefresh else onAllow,
             onTerminalConnection = { connecting = true },
-            // onHidePeople, onHowNumbersWork (Task 9) and onWritePunch (Task 10) are hooked here
+            // onWritePunch (Task 10) is hooked here
         )
     }
 }
