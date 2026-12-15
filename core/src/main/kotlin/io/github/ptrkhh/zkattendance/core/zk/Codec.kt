@@ -94,6 +94,10 @@ fun commKey(key: Int, sessionId: Int, ticks: Int = 50): ByteArray {
     return byteArrayOf((k2 xor b).toByte(), (k3 xor b).toByte(), b.toByte(), (k1 xor b).toByte())
 }
 
+/** [n] bytes of [b] from [at] as an unsigned little-endian number. */
+internal fun le(b: ByteArray, at: Int, n: Int): Long =
+    (0 until n).fold(0L) { acc, i -> acc or ((b[at + i].toLong() and 0xff) shl (8 * i)) }
+
 private fun putU16(b: ByteArray, at: Int, v: Int) {
     b[at] = v.toByte()
     b[at + 1] = (v shr 8).toByte()
