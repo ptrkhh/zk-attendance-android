@@ -1,1 +1,10 @@
 .superpowers/
+build/
+.gradle/
+local.properties
+*.jks
+*.keystore
+*.csv
+!core/src/test/resources/sample.csv
+.venv/
+__pycache__/

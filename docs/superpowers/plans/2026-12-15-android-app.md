@@ -20,6 +20,12 @@
 
 **Before Task 1:** create `/mnt/d/git/zk-attendance-android` with `git init -b main`. Move this plan and the spec from `/mnt/d/git/zkteco_fp/docs/superpowers/` into its `docs/superpowers/plans/` and `docs/superpowers/specs/`, as the spec says. Run the plan from there.
 
+**Status (2026-12-15):** stopped after a partial Task 1 on the first machine; the work continues on another machine.
+- Committed: the Task 1 skeleton files (Gradle 9.9.4 wrapper; versions in `gradle/libs.versions.toml`: AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00). The build was never verified, and `core/.../cli/ZkDump.kt` is an empty stub.
+- The private GitHub repository exists, so Task 1 Step 5 is done.
+- Next: on the new machine, do Task 1 Step 1 (toolchain), then Task 1 Step 4 (verify the build) and fix what fails, then continue with Task 2.
+- The corrections found while executing are already applied in the task text below (probe exit, NotWritten message, test CSV path, stamp format).
+
 ## Global Constraints
 
 - Never send CMD_SET_DATA 3001, CMD_REFRESHDATA 1013, CMD_WRITE_LCD 66, CMD_TESTVOICE 1017 or any delete to the real terminal 192.168.1.50. Read-only sessions to it are allowed: connect, auth, free sizes, buffered reads, time, exit, scan hello. Delete any output holding personal data after use and never commit it.
@@ -147,7 +153,7 @@ Port every assertion of `/mnt/d/git/zk-attendance/test_policy.mjs` (lines 23–8
 - Month 2025-05: arrivalDays 199, late 5, paired 189, early 11.
 - Every `scoreDay` boundary, the lone-person nulls, `totals([])`, the `todayView` case, the three `periodRange` cases, the `filterDays` cases, `median([3, 1, 2, 10]) == 2.5`, and the `spanLabel` and `clock` strings.
 
-`RealData.kt` reads the CSV the way `test_policy.mjs` lines 9–25 do, from `ATTENDANCE_CSV` or the default path. A missing file fails with a message that names both.
+`RealData.kt` reads the CSV the way `test_policy.mjs` lines 9–25 do, from `ATTENDANCE_CSV` or the default path. Gradle runs the tests in `core/`, so resolve the default from the repo root (the parent of the test working directory). A missing file fails with a message that names both.
 
 - [ ] **Step 2: Run it to verify it fails**
 
@@ -205,7 +211,7 @@ Framing: `50 50 82 7d` plus the LE length. Every reply echoes the request's repl
 | 1000 | 2000, or 2005 when a comm key is set |
 | 1102 | 2000 when the payload equals the comm key algorithm of PHP `makeCommKey` (`ZKTeco.php:129`) for (commkey, 4242), else 2005 |
 | other commands before auth | 2005 |
-| 1001 | 2000, then close |
+| 1001 | 2000, then close, also before auth |
 | 201 | 2000 + 4-byte LE time (PHP `encodeTime`, `ZKTeco.php:578`) |
 | 50 | 2000 + 80 bytes of 20 LE int32; [4] users, [8] records, [15] users cap 1000, [16] records cap 100000, [18] free users, [19] free records |
 | 1503 (payload `<bhii`: 1, cmd, fct, ext) | blob = `<I size>` + records (cmd 9: 72-byte users `<HB8s24sIx7sx24s`; cmd 13: 40-byte records `<H24sB4sB8x` with verify, encoded time, state). If the blob is at most `--max-direct` bytes: 1501 carrying the blob. Else 2000 with the blob size at data offset 1 as 4 bytes LE. Check this against what pyzk-plus reads (`data[1:5]`) and zkteco-js `readWithBuffer` (`src/ztcp.js:320`) |
@@ -375,7 +381,7 @@ If the terminal uses another record size, add that format in this task, ported f
 **Interfaces:**
 - Produces:
   - `fun hostsToScan(address: String, prefixLength: Int): List<String>`. It covers the network of `max(prefixLength, 24)` that holds `address`, without the network address, the broadcast address or `address` itself, in ascending order. A /31 or /32 gives an empty list.
-  - `fun probe(host: String, port: Int = 4370, connectTimeoutMs: Int = 400, replyTimeoutMs: Int = 1000): Boolean`. It sends 1000 only and reads one reply. The result is true when the reply is 2000 or 2005. After 2000 it also sends 1001. It never throws.
+  - `fun probe(host: String, port: Int = 4370, connectTimeoutMs: Int = 400, replyTimeoutMs: Int = 1000): Boolean`. It sends 1000 and reads one reply. The result is true when the reply is 2000 or 2005. In both cases it then sends 1001 (it need not read that reply) and closes, as the spec says. It never throws.
   - `suspend fun scan(hosts: List<String>, port: Int = 4370, parallelism: Int = 64, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<String>`, which returns the hosts found in ascending order.
 
 - [ ] **Step 1: Write the failing tests**
@@ -425,7 +431,7 @@ Expected: PASS. The real terminal receives connect and exit only.
   - In `review` and `write`, `open` returns a new client that is not connected yet. The function connects it and always closes it.
   - `sealed interface WriteOutcome` with:
     - `Invalid(message)`;
-    - `NotWritten(reason)`, when the connect failed or the write was blocked;
+    - `NotWritten(reason)`, when the connect failed (`"terminal unreachable (<ExceptionType>)"`) or the write was blocked;
     - `Unknown(reason)`, for any failure after connect;
     - `Done(acknowledged: Boolean, timestamp: LocalDateTime, display: Boolean?, voice: Boolean?, readbackMatches: Int?, readbackError: String?)`.
   - `fun write(open: () -> ZkClient, form: PunchForm): WriteOutcome`.
@@ -619,14 +625,14 @@ Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`. Expected: PASS and B
   - `authCancelled()` clears `busy`. `reviewed` and `receipt` stay, so Write is enabled again.
   - `authPassed()` moves `reviewed` to `writing`. `busy` stays set.
   - `writeDone(outcome)` clears `busy`, `writing` and `receipt`, and builds `message`. The MARK suffix depends on `writing.method`.
-- Messages, from `danger.html` :181 and :205-221, with app wording for the AFTER sentence. `stamp` follows `danger.html:109`: `"2 Dec 2026 at 18:03:12"`.
+- Messages, from `danger.html` :181 and :205-221, with app wording for the AFTER sentence. `stamp` follows `danger.html:108-109`: `"Wednesday 2 December 2026 at 18:03:12"`.
   - `AFTER` = `" Before trying again, refresh from the terminal, or review again."`
   - Done with a readback error: `"The terminal acknowledged the write for <stamp>, but the readback failed (<err>)." + AFTER`
   - Done, not acknowledged: `"The terminal did not acknowledge the write. Readback found <n> matching record(s)." + AFTER`
   - Done, readback not 1: `"Acknowledged, but the readback found <n> matching records." + AFTER`
   - Done, OK: `"Punch written for <stamp>. The terminal confirmed it: 1 matching record on readback."`
   - Unknown: `"The write outcome is unknown (<reason>). The punch may or may not be stored." + AFTER`
-  - NotWritten: `"Terminal unreachable, nothing was written: <reason>."`
+  - NotWritten: `"Nothing was written: <reason>."`
   - Invalid: the message with a capital first letter, plus `"."`
   - MARK suffix:
     - when display and voice are both null: `" The terminal screen and voice were not used, because the write was not acknowledged."`;
