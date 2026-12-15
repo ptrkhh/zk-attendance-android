@@ -1,0 +1,42 @@
+user_id,name,timestamp,punch,punch_code,verify,verify_code
+1,ALEX TAN,2026-11-02 08:52:10,Check-In,0,Fingerprint,1
+10,10,2026-11-02 08:58:20,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-02 09:07:41,Check-In,0,Fingerprint,1
+10,10,2026-11-02 17:31:05,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-02 18:05:33,Check-Out,1,Fingerprint,1
+2,Maya Lee,2026-11-02 18:10:02,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-03 08:49:55,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-03 08:55:00,Check-In,0,Face,15
+10,10,2026-11-03 09:15:30,Check-In,0,Fingerprint,1
+1,ALEX TAN,2026-11-03 18:01:12,Check-Out,1,Fingerprint,1
+10,10,2026-11-03 18:02:19,Check-Out,1,Fingerprint,1
+2,Maya Lee,2026-11-03 18:20:44,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-04 08:46:07,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-04 08:51:23,Check-In,0,Fingerprint,1
+1,ALEX TAN,2026-11-04 17:45:30,Check-Out,1,Fingerprint,1
+11,,2026-11-04 18:03:41,Check-Out,1,Card,4
+10,10,2026-11-09 08:44:44,Check-In,0,Fingerprint,1
+1,ALEX TAN,2026-11-09 08:53:21,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-09 09:30:12,Check-In,0,Fingerprint,1
+1,ALEX TAN,2026-11-09 18:03:03,Check-Out,1,Fingerprint,1
+10,10,2026-11-09 18:05:05,Check-Out,1,Fingerprint,1
+2,Maya Lee,2026-11-09 18:30:00,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-10 08:48:48,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-10 08:56:16,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-10 18:00:46,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-10 18:08:18,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-11-16 08:55:30,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-11-16 08:55:30,Check-In,0,Fingerprint,1
+11,,2026-11-16 08:59:01,Check-In,0,Card,4
+11,,2026-11-16 18:04:04,Check-Out,1,Card,4
+10,10,2026-11-18 18:15:15,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-12-01 08:51:00,Check-In,0,Fingerprint,1
+10,10,2026-12-01 08:59:59,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-12-01 09:12:00,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-12-01 17:20:20,Check-Out,1,Fingerprint,1
+1,ALEX TAN,2026-12-01 18:06:00,Check-Out,1,Fingerprint,1
+10,10,2026-12-01 18:30:30,Check-Out,1,Fingerprint,1
+11,,2026-12-02 08:47:47,Check-In,0,Card,4
+1,ALEX TAN,2026-12-02 08:50:45,Check-In,0,Fingerprint,1
+2,Maya Lee,2026-12-02 08:58:30,Check-In,0,Fingerprint,1
+10,10,2026-12-02 09:02:02,Check-In,0,Fingerprint,1
