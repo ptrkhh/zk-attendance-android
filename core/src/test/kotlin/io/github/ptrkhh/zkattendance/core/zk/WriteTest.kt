@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.time.LocalDateTime
@@ -17,10 +18,12 @@ class WriteTest {
     private fun session(
         refuse: Boolean = false,
         dribble: Boolean = false,
+        silentOn: Int? = null,
+        timeoutMs: Int = 5_000,
         writeAllowed: (String) -> Boolean = { true },
         body: (ZkClient) -> Unit,
-    ): List<AckServer.Seen> = AckServer(refuse, dribble).use { server ->
-        ZkClient("127.0.0.1", server.port, timeoutMs = 5_000, writeAllowed = writeAllowed).use { c ->
+    ): List<AckServer.Seen> = AckServer(refuse, dribble, silentOn).use { server ->
+        ZkClient("127.0.0.1", server.port, timeoutMs = timeoutMs, writeAllowed = writeAllowed).use { c ->
             c.connect()
             body(c)
         }
@@ -100,6 +103,30 @@ class WriteTest {
         val seen = session(dribble = true) { ok = it.writeRecord("10", 1, stamp) }
         assertTrue(ok)
         assertEquals(listOf(1000, 3001, 1013, 1001), seen.map { it.cmd })
+    }
+
+    @Test
+    fun unansweredCommandClosesTheSessionWithoutExit() {
+        var ok = false
+        var fb: Pair<Boolean, Boolean>? = null
+        var later: Exception? = null
+        // 66 is recorded but never answered: the read times out, and nothing more may be sent on that connection
+        val seen = session(silentOn = Cmd.WRITE_LCD, timeoutMs = 300) {
+            ok = it.writeRecord("10", 1, stamp)
+            fb = feedback(it, "10", 1)
+            later = try { it.testVoice(); null } catch (e: Exception) { e }
+        }
+        assertTrue(ok)
+        assertEquals(false to false, fb)
+        assertEquals(listOf(1000, 3001, 1013, 66), seen.map { it.cmd })
+        assertEquals("not connected", later?.message)
+        assertTrue(later is IOException)
+    }
+
+    @Test
+    fun commandBeforeConnectIsAnIoFailure() {
+        val e = assertThrows(IOException::class.java) { ZkClient("127.0.0.1", 1).testVoice() }
+        assertEquals("not connected", e.message)
     }
 
     @Test

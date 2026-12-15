@@ -13,9 +13,15 @@ import kotlin.concurrent.thread
 /**
  * In-process port of test_write.py's fake terminal: answers every command with 2000 (session 4242, echoed reply ID),
  * or 2001 to 3001 when [refuseWrites]. Records each request and stops after 1001. With [dribble] each reply goes out
- * one byte at a time, so the client cannot rely on one read() per frame. Binds to 127.0.0.1 only.
+ * one byte at a time, so the client cannot rely on one read() per frame. With [silentOn] it records that command but
+ * never answers it, and then it treats the end of that connection (EOF) as the end of the test, since no 1001 will
+ * come. Binds to 127.0.0.1 only.
  */
-class AckServer(private val refuseWrites: Boolean = false, private val dribble: Boolean = false) : Closeable {
+class AckServer(
+    private val refuseWrites: Boolean = false,
+    private val dribble: Boolean = false,
+    private val silentOn: Int? = null,
+) : Closeable {
     class Seen(val cmd: Int, val checksum: Int, val replyId: Int, val data: ByteArray)
 
     val seen: MutableList<Seen> = CopyOnWriteArrayList()
@@ -45,6 +51,7 @@ class AckServer(private val refuseWrites: Boolean = false, private val dribble: 
                         val cmd = le(body, 0, 2)
                         val replyId = le(body, 6, 2)
                         seen.add(Seen(cmd, le(body, 2, 2), replyId, body.copyOfRange(8, body.size)))
+                        if (cmd == silentOn) continue
                         val answer = if (refuseWrites && cmd == Cmd.SET_DATA) Cmd.ACK_ERROR else Cmd.ACK_OK
                         val reply = byteArrayOf(0x50, 0x50, 0x82.toByte(), 0x7d, 8, 0, 0, 0) +
                             u16(answer) + u16(0) + u16(4242) + u16(replyId)
@@ -53,6 +60,7 @@ class AckServer(private val refuseWrites: Boolean = false, private val dribble: 
                         done = cmd == Cmd.EXIT
                     }
                 } catch (_: EOFException) {
+                    if (silentOn != null) done = true
                 } catch (_: IOException) {
                 }
             }

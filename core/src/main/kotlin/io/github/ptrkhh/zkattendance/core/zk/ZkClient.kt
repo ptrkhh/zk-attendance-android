@@ -70,7 +70,7 @@ class ZkClient(
                 throw ZkProtocolException("connect refused with reply ${r.command}")
             }
         } catch (e: Throwable) {
-            socket = null
+            drop()
             try { s.close() } catch (_: IOException) {}
             throw e
         }
@@ -96,21 +96,31 @@ class ZkClient(
     fun testVoice(index: Int = 0): Boolean =
         command(Cmd.TEST_VOICE, ByteArray(4) { (index shr (8 * it)).toByte() }).command == Cmd.ACK_OK
 
-    /** Sends one command and reads its single reply frame. An ACK_ERROR reply is returned, not thrown. */
+    /**
+     * Sends one command and reads its single reply frame. An ACK_ERROR reply is returned, not thrown. Any IOException
+     * (a timeout or a [ZkProtocolException] included) ends the session: the socket is closed without a 1001, so a late
+     * reply can never be read as the answer to the next command. Every later call then fails with "not connected".
+     */
     internal fun command(cmd: Int, data: ByteArray = byteArrayOf()): Reply {
         if (cmd in WRITE_COMMANDS && !writeAllowed(host)) throw WriteBlockedException("writes to $host are blocked")
-        val out = checkNotNull(output) { "not connected" }
-        out.write(frame(packet(cmd, sessionId, replyId, data)))
-        out.flush()
-        val r = readFrame()
-        sessionId = r.session
-        replyId = r.replyId
-        return r
+        val out = output
+        val inp = input
+        if (out == null || inp == null) throw IOException("not connected")
+        try {
+            out.write(frame(packet(cmd, sessionId, replyId, data)))
+            out.flush()
+            val r = readFrame(inp)
+            sessionId = r.session
+            replyId = r.replyId
+            return r
+        } catch (e: IOException) {
+            drop()
+            throw e
+        }
     }
 
     /** Reads exactly one frame: the 8-byte header, then as many bytes as it announces. */
-    private fun readFrame(): Reply {
-        val inp = checkNotNull(input) { "not connected" }
+    private fun readFrame(inp: DataInputStream): Reply {
         try {
             val head = ByteArray(8).also { inp.readFully(it) }
             if (!head.copyOf(4).contentEquals(byteArrayOf(0x50, 0x50, 0x82.toByte(), 0x7d))) {
@@ -125,7 +135,7 @@ class ZkClient(
         }
     }
 
-    /** Sends 1001 if connected, then closes the socket. Never throws. */
+    /** Sends 1001 if the session is still open, then closes the socket. Never throws. */
     override fun close() {
         val s = socket ?: return
         try {
@@ -133,9 +143,16 @@ class ZkClient(
             command(Cmd.EXIT)
         } catch (_: Exception) {
         } finally {
-            socket = null
-            try { s.close() } catch (_: IOException) {}
+            drop()
         }
+    }
+
+    private fun drop() {
+        val s = socket
+        socket = null
+        input = null
+        output = null
+        try { s?.close() } catch (_: IOException) {}
     }
 
     private fun u(b: ByteArray, at: Int, n: Int): Int =
