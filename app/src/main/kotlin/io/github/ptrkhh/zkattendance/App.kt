@@ -7,8 +7,10 @@ import io.github.ptrkhh.zkattendance.core.zk.debugWriteGuard
 import io.github.ptrkhh.zkattendance.data.Repository
 import io.github.ptrkhh.zkattendance.data.SavedData
 import io.github.ptrkhh.zkattendance.data.Settings
+import io.github.ptrkhh.zkattendance.ui.danger.DangerSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 
 /** Every [ZkClient] of the app is built here, so debug builds keep write commands away from real terminals. */
@@ -20,6 +22,10 @@ class App : Application() {
     lateinit var settings: Settings
         private set
     lateinit var repository: Repository
+        private set
+
+    /** The danger zone form and its terminal sessions, here so that a rotation cannot lose the outcome of a write. */
+    lateinit var danger: DangerSession
         private set
 
     /** Work that must outlive the activity, such as a read that a rotation interrupts. */
@@ -39,5 +45,6 @@ class App : Application() {
             },
             clock = System::currentTimeMillis,
         )
+        danger = DangerSession(repository, settings, MainScope())
     }
 }

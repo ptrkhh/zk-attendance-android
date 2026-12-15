@@ -237,7 +237,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 
 /** A labelled box that shows a value and opens [menu] on a tap, or whatever [onClick] does. */
 @Composable
-private fun FieldBox(label: String, value: String, modifier: Modifier, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
+internal fun FieldBox(label: String, value: String, modifier: Modifier, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = palette.ink2)
         Row(

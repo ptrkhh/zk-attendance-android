@@ -24,6 +24,8 @@ import io.github.ptrkhh.zkattendance.net.LOCAL_NETWORK_PERMISSION
 import io.github.ptrkhh.zkattendance.net.localNetworkGranted
 import io.github.ptrkhh.zkattendance.ui.AppShell
 import io.github.ptrkhh.zkattendance.ui.connection.ConnectionScreen
+import io.github.ptrkhh.zkattendance.ui.danger.DangerScreen
+import io.github.ptrkhh.zkattendance.ui.danger.DangerSession
 import io.github.ptrkhh.zkattendance.ui.theme.AppTheme
 import io.github.ptrkhh.zkattendance.ui.theme.palette
 import kotlinx.coroutines.launch
@@ -46,7 +48,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = palette.paper) {
-                    AppRoot(app.settings, app.repository, permitted, { askPermission.launch(LOCAL_NETWORK_PERMISSION) }, ::refresh)
+                    AppRoot(app.settings, app.repository, app.danger, permitted, { askPermission.launch(LOCAL_NETWORK_PERMISSION) }, ::refresh)
                 }
             }
         }
@@ -67,8 +69,10 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun AppRoot(settings: Settings, repo: Repository, permitted: Boolean, onAllow: () -> Unit, onRefresh: () -> Unit) {
+private fun AppRoot(settings: Settings, repo: Repository, danger: DangerSession, permitted: Boolean, onAllow: () -> Unit, onRefresh: () -> Unit) {
     var connecting by rememberSaveable { mutableStateOf(settings.host == null) }
+    // the form itself is in `danger`, which a rotation keeps
+    var writingPunch by rememberSaveable { mutableStateOf(false) }
     var grace by remember { mutableIntStateOf(settings.grace) }
     var hideMin by remember { mutableIntStateOf(settings.hideMin) }
     val state by repo.state.collectAsState()
@@ -80,6 +84,8 @@ private fun AppRoot(settings: Settings, repo: Repository, permitted: Boolean, on
             onSaved = { connecting = false; onRefresh() },
             onBack = if (hasHost) ({ connecting = false }) else null,
         )
+    } else if (writingPunch) {
+        DangerScreen(danger, state.saved, settings) { writingPunch = false }
     } else {
         AppShell(
             state, permitted, grace,
@@ -89,7 +95,7 @@ private fun AppRoot(settings: Settings, repo: Repository, permitted: Boolean, on
             // without the permission nothing can be read: the button asks for it
             onRefresh = if (permitted) onRefresh else onAllow,
             onTerminalConnection = { connecting = true },
-            // onWritePunch (Task 10) is hooked here
+            onWritePunch = { writingPunch = true },
         )
     }
 }
