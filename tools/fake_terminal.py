@@ -142,6 +142,7 @@ def read_exact(conn, n):
 
 
 def serve(conn, a, db, log):
+    conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     st = {"authed": not a.commkey, "blob": b""}
     while True:
         top = read_exact(conn, 8)
@@ -157,8 +158,8 @@ def serve(conn, a, db, log):
             frames, close = reply(a, db, st, cmd, body[8:])
         except (struct.error, KeyError, ValueError):  # malformed payload
             frames, close = [(ERR, b"")], False
-        if frames:
-            conn.sendall(b"".join(frame(command, reply_id, payload) for command, payload in frames))
+        for command, payload in frames or []:  # one write per frame: zkteco-js parses one frame per data event
+            conn.sendall(frame(command, reply_id, payload))
         if close:
             return
 
