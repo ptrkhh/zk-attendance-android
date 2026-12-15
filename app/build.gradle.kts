@@ -16,6 +16,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing keys live in ~/.gradle/gradle.properties, never in the repo.
+    // With any of the four missing, the release APK is built unsigned instead of failing.
+    val releaseKeys = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        .associateWith { providers.gradleProperty("ZK_RELEASE_$it").orNull }
+    if (releaseKeys.values.all { it != null }) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeys.getValue("STORE_FILE")!!)
+                storePassword = releaseKeys.getValue("STORE_PASSWORD")
+                keyAlias = releaseKeys.getValue("KEY_ALIAS")
+                keyPassword = releaseKeys.getValue("KEY_PASSWORD")
+            }
+        }
+        buildTypes {
+            release { signingConfig = signingConfigs.getByName("release") }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
