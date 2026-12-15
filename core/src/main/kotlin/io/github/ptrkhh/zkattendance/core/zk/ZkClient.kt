@@ -22,6 +22,28 @@ class WriteBlockedException(message: String) : RuntimeException(message)
 /** One reply frame: the command (an ACK number or data command), session, reply ID and payload. */
 class Reply(val command: Int, val session: Int, val replyId: Int, val data: ByteArray)
 
+/** The reply ID a session starts from. The scanner's probe uses it too, so both hellos are the same bytes. */
+internal const val USHRT_START = 65534
+private const val MAX_FRAME = 16 shl 20 // far above any reply; stops a garbled length from allocating gigabytes
+
+private fun u(b: ByteArray, at: Int, n: Int): Int = le(b, at, n).toInt()
+
+/** Reads exactly one frame: the 8-byte header, then as many bytes as it announces. */
+internal fun readFrame(inp: DataInputStream): Reply {
+    try {
+        val head = ByteArray(8).also { inp.readFully(it) }
+        if (!head.copyOf(4).contentEquals(byteArrayOf(0x50, 0x50, 0x82.toByte(), 0x7d))) {
+            throw ZkProtocolException("not a ZK frame")
+        }
+        val len = u(head, 4, 4)
+        if (len < 8 || len > MAX_FRAME) throw ZkProtocolException("bad frame length $len")
+        val body = ByteArray(len).also { inp.readFully(it) }
+        return Reply(u(body, 0, 2), u(body, 4, 2), u(body, 6, 2), body.copyOfRange(8, len))
+    } catch (e: EOFException) {
+        throw ZkProtocolException("the terminal closed the connection mid-frame")
+    }
+}
+
 /** Debug builds send write-path commands only to the host machine and the emulator's alias for it. */
 fun debugWriteGuard(host: String): Boolean = host == "127.0.0.1" || host == "10.0.2.2"
 
@@ -206,22 +228,6 @@ class ZkClient(
         }
     }
 
-    /** Reads exactly one frame: the 8-byte header, then as many bytes as it announces. */
-    private fun readFrame(inp: DataInputStream): Reply {
-        try {
-            val head = ByteArray(8).also { inp.readFully(it) }
-            if (!head.copyOf(4).contentEquals(byteArrayOf(0x50, 0x50, 0x82.toByte(), 0x7d))) {
-                throw ZkProtocolException("not a ZK frame")
-            }
-            val len = u(head, 4, 4)
-            if (len < 8 || len > MAX_FRAME) throw ZkProtocolException("bad frame length $len")
-            val body = ByteArray(len).also { inp.readFully(it) }
-            return Reply(u(body, 0, 2), u(body, 4, 2), u(body, 6, 2), body.copyOfRange(8, len))
-        } catch (e: EOFException) {
-            throw ZkProtocolException("the terminal closed the connection mid-frame")
-        }
-    }
-
     /** Sends 1001 if the session is still open, then closes the socket. Never throws. */
     override fun close() {
         val s = socket ?: return
@@ -242,11 +248,7 @@ class ZkClient(
         try { s?.close() } catch (_: IOException) {}
     }
 
-    private fun u(b: ByteArray, at: Int, n: Int): Int = le(b, at, n).toInt()
-
     private companion object {
-        const val USHRT_START = 65534
-        const val MAX_FRAME = 16 shl 20 // far above any reply; stops a garbled length from allocating gigabytes
         const val MAX_BLOB = 256L shl 20 // a data block announced larger than this is a garbled size
         const val EXIT_WAIT_MS = 1_000
         const val USERS = 9 // data kinds of 1503 (zkteco-js REQUEST_DATA)
