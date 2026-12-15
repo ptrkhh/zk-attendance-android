@@ -20,10 +20,9 @@
 
 **Before Task 1:** create `/mnt/d/git/zk-attendance-android` with `git init -b main`. Move this plan and the spec from `/mnt/d/git/zkteco_fp/docs/superpowers/` into its `docs/superpowers/plans/` and `docs/superpowers/specs/`, as the spec says. Run the plan from there.
 
-**Status (2026-12-15):** stopped after a partial Task 1 on the first machine; the work continues on another machine.
-- Committed: the Task 1 skeleton files (Gradle 9.9.4 wrapper; versions in `gradle/libs.versions.toml`: AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00). The build was never verified, and `core/.../cli/ZkDump.kt` is an empty stub.
-- The private GitHub repository exists, so Task 1 Step 5 is done.
-- Next: on the new machine, do Task 1 Step 1 (toolchain), then Task 1 Step 4 (verify the build) and fix what fails, then continue with Task 2.
+**Status (2026-12-15):** Task 1 is done; next is Task 2.
+- Versions in `gradle/libs.versions.toml` (Gradle 9.9.4 wrapper, AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00) build. `core/.../cli/ZkDump.kt` is an empty stub until Task 5.
+- Fixes found when verifying the build: `gradlew` is committed as executable, and `:app` sets `compileSdkMinor = 2` (compiles against API 37.2), because Compose 1.13 requires 37.1 or later. minSdk 26 and targetSdk 37 are unchanged.
 - The corrections found while executing are already applied in the task text below (probe exit, NotWritten message, test CSV path, stamp format).
 
 ## Global Constraints

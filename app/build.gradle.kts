@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "io.github.ptrkhh.zkattendance"
     compileSdk = 37
+    compileSdkMinor = 2 // Compose 1.13 (BOM 2026.12.00) needs 37.1 or later
 
     defaultConfig {
         applicationId = "io.github.ptrkhh.zkattendance"

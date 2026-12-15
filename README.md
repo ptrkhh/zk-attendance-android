@@ -5,7 +5,9 @@ Modules: `:core` (pure Kotlin protocol and rules) and `:app` (Android UI).
 
 ## Toolchain (user space, no sudo)
 
-JDK 21 (Temurin) in `~/.local/jdk-21`, Android SDK in `~/Android/Sdk` (platform `android-37.0`, build-tools `37.0.0`).
+JDK 21 (Temurin) in `~/.local/jdk-21`, Android SDK in `~/Android/Sdk` (platform `android-37.2`, build-tools `37.0.0`).
+Command-line tools 24 replace `sdkmanager` with the `android` CLI:
+`android --no-metrics sdk install platform-tools platforms/android-37.2 build-tools/37.0.0`.
 Add to your shell when building; nothing is written to `~/.bashrc`:
 
 ```bash
