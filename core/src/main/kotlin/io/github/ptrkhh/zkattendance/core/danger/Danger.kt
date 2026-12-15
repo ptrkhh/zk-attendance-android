@@ -74,7 +74,8 @@ fun resolveTime(choice: TimeChoice, terminalNow: LocalDateTime): Pair<LocalDateT
     }
     is TimeChoice.At -> {
         if (choice.time.year !in 2000..2099) throw InvalidPunch("time must be between 2000 and 2099")
-        choice.time to false
+        // the terminal stores whole seconds: cut here, so the duplicate check, the write and the readback agree
+        choice.time.truncatedTo(ChronoUnit.SECONDS) to false
     }
 }
 

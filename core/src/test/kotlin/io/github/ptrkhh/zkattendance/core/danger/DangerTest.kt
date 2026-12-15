@@ -37,6 +37,10 @@ class DangerTest {
         assertEquals(LocalDateTime.of(2026, 12, 1, 0, 10) to true, resolveTime(Ago(24, HOURS), late))
         val at = LocalDateTime.of(2026, 12, 1, 18, 0)
         assertEquals(at to false, resolveTime(At(at), late))
+        // the terminal stores whole seconds, so that is the time that gets written
+        val (cut, _) = resolveTime(At(LocalDateTime.of(2026, 12, 2, 12, 0, 0, 750_000_000)), now)
+        assertEquals(LocalDateTime.of(2026, 12, 2, 12, 0, 0), cut)
+        assertEquals(0, cut.nano)
     }
 
     @Test
@@ -65,6 +69,7 @@ class DangerTest {
         assertEquals(now to true, validate(form("10", 0, Now), names, punches, now))
         invalid("time is later than the terminal clock") { validate(at("2026-12-02T18:04:13"), names, punches, now) }
         invalid("this punch already exists on the terminal") { validate(at("2026-12-02T08:54:26"), names, punches, now) }
+        invalid("this punch already exists on the terminal") { validate(at("2026-12-02T08:54:26.5"), names, punches, now) }
         invalid("unknown user") { validate(at("2026-12-02T12:00:00", user = "99"), names, punches, now) }
         for (state in listOf(2, -1)) invalid("state must be 0 or 1") { validate(at("2026-12-02T12:00:00", state = state), names, punches, now) }
         // another user's punch at the same second is no duplicate
