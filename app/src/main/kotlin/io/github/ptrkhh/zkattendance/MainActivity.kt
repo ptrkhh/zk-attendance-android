@@ -56,6 +56,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // read again: the user may have allowed it in the system settings, which does not restart the app
+        permitted = localNetworkGranted(this)
         refresh()
     }
 

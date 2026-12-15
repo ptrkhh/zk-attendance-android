@@ -29,7 +29,7 @@ class App : Application() {
         super.onCreate()
         settings = Settings(this)
         repository = Repository(
-            SavedData(filesDir),
+            SavedData(noBackupFilesDir), // never in a backup or a device transfer
             read = {
                 // one session: connect, read, then exit through close()
                 newZkClient(settings.host ?: error("no terminal is set"), settings.port, settings.commKey).use { c ->
