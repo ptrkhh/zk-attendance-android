@@ -48,6 +48,14 @@ class ReadTest {
     }
 
     @Test
+    fun splitStreamedSlices() {
+        // 25-byte frames cut through records, and even a 64-byte slice arrives as several 1501 frames
+        readAll("--max-direct", "0", "--stream-chunks", "--split-data", "25")
+        val seen = readAll("--max-direct", "0", "--stream-chunks", "--split-data", "25", maxChunk = 64)
+        assertTrue(seen.toString(), seen.count { it == 1504 } >= 2)
+    }
+
+    @Test
     fun commKey() {
         FakeTerminal("--commkey", "123456").use { t ->
             ZkClient("127.0.0.1", t.port, commKey = 123456).use { c ->

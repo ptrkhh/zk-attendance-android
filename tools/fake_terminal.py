@@ -117,7 +117,9 @@ def reply(a, db, st, cmd, data):
         start, size = struct.unpack("<ii", data)
         chunk = st["blob"][start:start + size]
         if a.stream_chunks:
-            return [(PREPARE, struct.pack("<II", len(chunk), 0)), (DATA, chunk), (OK, b"")], False
+            n = a.split_data if a.split_data > 0 else max(len(chunk), 1)  # one 1501, or frames of at most N bytes
+            pieces = [chunk[i:i + n] for i in range(0, len(chunk), n)] or [chunk]
+            return [(PREPARE, struct.pack("<II", len(chunk), 0))] + [(DATA, piece) for piece in pieces] + [(OK, b"")], False
         return [(DATA, chunk)], False
     if cmd in (1502, 1013):
         return ok, False
@@ -176,6 +178,10 @@ def main():
     p.add_argument("--drop-after-write", action="store_true")
     p.add_argument("--max-direct", type=int, default=1024)
     p.add_argument("--stream-chunks", action="store_true")
+    p.add_argument("--split-data", type=int, default=0, metavar="N",
+                   help="with --stream-chunks, send each slice as 1501 frames of at most N bytes, back to back. "
+                        "Clients that read one frame per socket read, such as zkteco-js and pyzk-plus, can stall "
+                        "in this mode; it exists to test readers that parse by length")
     p.add_argument("--log")
     a = p.parse_args()
     db = seed(a.csv)
