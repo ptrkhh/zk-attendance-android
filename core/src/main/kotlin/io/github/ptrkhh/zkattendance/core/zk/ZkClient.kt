@@ -1,0 +1,151 @@
+package io.github.ptrkhh.zkattendance.core.zk
+
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.IOException
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+class ZkAuthException(message: String) : IOException(message)
+class ZkProtocolException(message: String) : IOException(message)
+
+/** Thrown before any byte is sent, when [ZkClient]'s `writeAllowed` refuses the host for a write-path command. */
+class WriteBlockedException(message: String) : RuntimeException(message)
+
+/** One reply frame: the command (an ACK number or data command), session, reply ID and payload. */
+class Reply(val command: Int, val session: Int, val replyId: Int, val data: ByteArray)
+
+/** Debug builds send write-path commands only to the host machine and the emulator's alias for it. */
+fun debugWriteGuard(host: String): Boolean = host == "127.0.0.1" || host == "10.0.2.2"
+
+/** The terminal screen text of the web version: `ID:<id> Check-In` or `Check-Out` (any non-zero state), cut to 16. */
+fun lcdText(userId: String, state: Int): String =
+    "ID:$userId ${if (state != 0) "Check-Out" else "Check-In"}".take(16)
+
+/** Screen line 0, then voice 0, each attempted on its own: (display, voice). A failure of either is just false. */
+fun feedback(c: ZkClient, userId: String, state: Int): Pair<Boolean, Boolean> {
+    fun attempt(call: () -> Boolean) = try { call() } catch (_: Exception) { false }
+    val display = attempt { c.writeLcd(lcdText(userId, state)) }
+    val voice = attempt { c.testVoice(0) }
+    return display to voice
+}
+
+/** A TCP session with a ZKTeco terminal. One command at a time, not thread-safe. */
+class ZkClient(
+    private val host: String,
+    private val port: Int = 4370,
+    private val commKey: Int = 0,
+    private val timeoutMs: Int = 10_000,
+    internal val maxChunk: Int = 65472,
+    private val writeAllowed: (String) -> Boolean = { true },
+) : Closeable {
+    private var socket: Socket? = null
+    private var input: DataInputStream? = null
+    private var output: OutputStream? = null
+    private var sessionId = 0
+    private var replyId = USHRT_START
+
+    /** Sends 1000, and 1102 with the comm key when the terminal answers 2005. */
+    fun connect() {
+        check(socket == null) { "already connected" }
+        val s = Socket()
+        try {
+            s.tcpNoDelay = true
+            s.soTimeout = timeoutMs
+            s.connect(InetSocketAddress(host, port), timeoutMs)
+            socket = s
+            input = DataInputStream(s.getInputStream())
+            output = s.getOutputStream()
+            sessionId = 0
+            replyId = USHRT_START
+            var r = command(Cmd.CONNECT)
+            if (r.command == Cmd.ACK_UNAUTH) {
+                r = command(Cmd.AUTH, commKey(commKey, sessionId))
+                if (r.command != Cmd.ACK_OK) throw ZkAuthException("the terminal rejected the comm key")
+            } else if (r.command != Cmd.ACK_OK) {
+                throw ZkProtocolException("connect refused with reply ${r.command}")
+            }
+        } catch (e: Throwable) {
+            socket = null
+            try { s.close() } catch (_: IOException) {}
+            throw e
+        }
+    }
+
+    /** Stores an ATT_LOG record (3001), and on 2000 refreshes the terminal (1013). False when not acknowledged. */
+    fun writeRecord(userId: String, state: Int, time: LocalDateTime): Boolean {
+        // a tab or line break would split the payload into other fields
+        require(userId.isNotEmpty() && userId.none { it.isISOControl() }) { "bad user id" }
+        val payload = "TableName=ATT_LOG\r\n" +
+            "User_PIN=$userId\tVerify_Type=1\tVerify_Time=${time.format(ATT_TIME)}\tStatus=$state\tWork_Code_ID=0\u0000"
+        if (command(Cmd.SET_DATA, payload.toByteArray()).command != Cmd.ACK_OK) return false
+        // the record is stored once 3001 is acknowledged, so a failed refresh does not turn this into a failure (as PHP)
+        try { command(Cmd.REFRESH_DATA) } catch (_: IOException) {}
+        return true
+    }
+
+    /** Shows [text] on screen line 0 (php-zkteco `writeLCD`: 3 bytes, a space, the text). */
+    fun writeLcd(text: String): Boolean =
+        command(Cmd.WRITE_LCD, byteArrayOf(0, 0, 0, 0x20) + text.toByteArray()).command == Cmd.ACK_OK
+
+    /** Plays voice prompt [index], sent as 4 bytes LE. */
+    fun testVoice(index: Int = 0): Boolean =
+        command(Cmd.TEST_VOICE, ByteArray(4) { (index shr (8 * it)).toByte() }).command == Cmd.ACK_OK
+
+    /** Sends one command and reads its single reply frame. An ACK_ERROR reply is returned, not thrown. */
+    internal fun command(cmd: Int, data: ByteArray = byteArrayOf()): Reply {
+        if (cmd in WRITE_COMMANDS && !writeAllowed(host)) throw WriteBlockedException("writes to $host are blocked")
+        val out = checkNotNull(output) { "not connected" }
+        out.write(frame(packet(cmd, sessionId, replyId, data)))
+        out.flush()
+        val r = readFrame()
+        sessionId = r.session
+        replyId = r.replyId
+        return r
+    }
+
+    /** Reads exactly one frame: the 8-byte header, then as many bytes as it announces. */
+    private fun readFrame(): Reply {
+        val inp = checkNotNull(input) { "not connected" }
+        try {
+            val head = ByteArray(8).also { inp.readFully(it) }
+            if (!head.copyOf(4).contentEquals(byteArrayOf(0x50, 0x50, 0x82.toByte(), 0x7d))) {
+                throw ZkProtocolException("not a ZK frame")
+            }
+            val len = u(head, 4, 4)
+            if (len < 8 || len > MAX_FRAME) throw ZkProtocolException("bad frame length $len")
+            val body = ByteArray(len).also { inp.readFully(it) }
+            return Reply(u(body, 0, 2), u(body, 4, 2), u(body, 6, 2), body.copyOfRange(8, len))
+        } catch (e: EOFException) {
+            throw ZkProtocolException("the terminal closed the connection mid-frame")
+        }
+    }
+
+    /** Sends 1001 if connected, then closes the socket. Never throws. */
+    override fun close() {
+        val s = socket ?: return
+        try {
+            s.soTimeout = EXIT_WAIT_MS
+            command(Cmd.EXIT)
+        } catch (_: Exception) {
+        } finally {
+            socket = null
+            try { s.close() } catch (_: IOException) {}
+        }
+    }
+
+    private fun u(b: ByteArray, at: Int, n: Int): Int =
+        (0 until n).fold(0) { acc, i -> acc or ((b[at + i].toInt() and 0xff) shl (8 * i)) }
+
+    private companion object {
+        const val USHRT_START = 65534
+        const val MAX_FRAME = 16 shl 20 // far above any reply; stops a garbled length from allocating gigabytes
+        const val EXIT_WAIT_MS = 1_000
+        val WRITE_COMMANDS = setOf(Cmd.SET_DATA, Cmd.REFRESH_DATA, Cmd.WRITE_LCD, Cmd.TEST_VOICE)
+        val ATT_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+    }
+}
