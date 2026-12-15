@@ -625,9 +625,10 @@ Run: `./gradlew :app:testDebugUnitTest :app:assembleDebug`. Expected: PASS and B
   - `authCancelled()` clears `busy`. `reviewed` and `receipt` stay, so Write is enabled again.
   - `authPassed()` moves `reviewed` to `writing`. `busy` stays set.
   - `writeDone(outcome)` clears `busy`, `writing` and `receipt`, and builds `message`. The MARK suffix depends on `writing.method`.
-- Messages, from `danger.html` :181 and :205-221, with app wording for the AFTER sentence. `stamp` follows `danger.html:108-109`: `"Wednesday 2 December 2026 at 18:03:12"`.
+- Messages, from `danger.html` :181 and :205-221, with app wording for the AFTER sentence. `stamp` follows `danger.html:108-109`: `"Wednesday, 2 December 2026 at 18:03:12"`, as Chrome renders it.
   - `AFTER` = `" Before trying again, refresh from the terminal, or review again."`
-  - Done with a readback error: `"The terminal acknowledged the write for <stamp>, but the readback failed (<err>)." + AFTER`
+  - Done with a readback error, acknowledged: `"The terminal acknowledged the write for <stamp>, but the readback failed (<err>)." + AFTER`
+  - Done with a readback error, not acknowledged: `"The terminal did not acknowledge the write for <stamp>, and the readback failed (<err>)." + AFTER`
   - Done, not acknowledged: `"The terminal did not acknowledge the write. Readback found <n> matching record(s)." + AFTER`
   - Done, readback not 1: `"Acknowledged, but the readback found <n> matching records." + AFTER`
   - Done, OK: `"Punch written for <stamp>. The terminal confirmed it: 1 matching record on readback."`
