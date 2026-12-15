@@ -9,7 +9,6 @@ import csv
 import os
 import socket
 import struct
-import time
 from datetime import datetime
 
 SESSION = 4242
@@ -118,7 +117,7 @@ def reply(a, db, st, cmd, data):
         start, size = struct.unpack("<ii", data)
         chunk = st["blob"][start:start + size]
         if a.stream_chunks:
-            return [(PREPARE, struct.pack("<I", len(chunk))), (DATA, chunk), (OK, b"")], False
+            return [(PREPARE, struct.pack("<II", len(chunk), 0)), (DATA, chunk), (OK, b"")], False
         return [(DATA, chunk)], False
     if cmd in (1502, 1013):
         return ok, False
@@ -143,7 +142,6 @@ def read_exact(conn, n):
 
 
 def serve(conn, a, db, log):
-    conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # keep the frames of one reply apart
     st = {"authed": not a.commkey, "blob": b""}
     while True:
         top = read_exact(conn, 8)
@@ -159,10 +157,8 @@ def serve(conn, a, db, log):
             frames, close = reply(a, db, st, cmd, body[8:])
         except (struct.error, KeyError, ValueError):  # malformed payload
             frames, close = [(ERR, b"")], False
-        for i, (command, payload) in enumerate(frames or []):
-            if i:
-                time.sleep(0.01)  # pyzk-plus mis-parses a stream whose 1500 frame arrives in the same read as the next
-            conn.sendall(frame(command, reply_id, payload))
+        if frames:
+            conn.sendall(b"".join(frame(command, reply_id, payload) for command, payload in frames))
         if close:
             return
 
