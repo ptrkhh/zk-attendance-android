@@ -1,15 +1,49 @@
 # ZK Attendance
+### Your attendance terminal, in your pocket.
 
-An Android app that connects directly to a ZKTeco attendance terminal over the local network. Browse attendance
-records on your phone, keep an offline copy, and review and write a manual punch when needed.
+See who's in, explore attendance history, and review a missed punch from your Android phone or tablet. ZK Attendance
+connects directly to a ZKTeco terminal on your local network and keeps a copy of its records on your device.
 
-[Download the latest APK](https://github.com/ptrkhh/zk-attendance-android/releases/latest)
+[Download the APK](https://github.com/ptrkhh/zk-attendance-android/releases/latest) · [Get started](#get-started) · [Writing a punch](#writing-a-punch) · [Build from source](#build-from-source)
 
-![ZK Attendance running with fictional sample data](docs/screenshot.png)
+<img src="docs/screenshot.png" alt="Today screen showing attendance for fictional people" width="320">
 
-Built with Kotlin and Jetpack Compose. Modules: `:core` (protocol and rules) and `:app` (Android UI).
+*Real app screen; names and attendance records are fictional.*
 
-## Toolchain (user space, no sudo)
+## Why ZK Attendance
+
+- **See the day at a glance.** Check arrivals, late punches and who's still in, with a timeline for each person.
+- **Look beyond today.** Explore the overview and trends, or filter records by person, date and other criteria.
+- **Connect directly.** Find a terminal on your local network or enter its address and communication key yourself.
+- **Keep working offline.** The last downloaded copy stays on your device when the terminal is out of reach. Refresh when you're back on the network.
+- **Make a correction carefully.** Review a manual check-in or check-out, authenticate with your phone's screen lock, and check the terminal readback.
+- **Use the space you have.** On a tablet, navigation moves to the side and a wide screen brings Today, Overview and Trend together.
+
+## Get started
+
+You need Android 8.0 or later and network access to a compatible ZKTeco terminal.
+
+1. [Download the latest APK](https://github.com/ptrkhh/zk-attendance-android/releases/latest) and install it on your device. You may need to allow installs from the source you used.
+2. Open the app and allow local network access if Android asks. Pick a terminal from the scan, or enter its address, port (usually `4370`) and communication key (`0` when none is set).
+3. Connect to download its users and attendance records. Tap refresh to update the saved copy.
+
+The saved copy is excluded from Android backup and device transfer. Compatibility can vary by terminal model and firmware.
+
+## Writing a punch
+
+The **Write a punch** screen can add a check-in or check-out at the terminal's current time or a selected past time.
+Review the details first; the app checks existing punches and asks for your device's screen lock before writing. It then
+reads the terminal back and reports the result. If the outcome is uncertain, refresh or review again before retrying.
+
+**A punch written to the terminal is permanent and cannot be undone in the app.** It can look like a real terminal punch.
+A phone PIN, pattern or password is required; an enrolled fingerprint or face may be used to authenticate.
+
+## Build from source
+
+Built with Kotlin and Jetpack Compose. `:core` contains the protocol and rules; `:app` contains the Android UI.
+Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Toolchain (user space, no sudo)
 
 JDK 21 (Temurin) in `~/.local/jdk-21`, Android SDK in `~/Android/Sdk` (platform `android-37.2`, build-tools `37.0.0`).
 Command-line tools 24 replace `sdkmanager` with the `android` CLI:
@@ -22,7 +56,7 @@ export ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
 ```
 
-## Build
+### Build
 
 ```bash
 ./gradlew :core:test :app:assembleDebug
@@ -32,20 +66,6 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. `./gradlew :app:as
 (see "Release signing" below).
 
 Versions are pinned in `gradle/libs.versions.toml`. Third-party licences: `THIRD_PARTY_NOTICES.md`.
-
-## Install and first run
-
-The app is sideloaded: copy the APK to the phone (or `adb install -r <apk>`) and allow installs from that source.
-It reads from the terminal over the office Wi-Fi and uses no other network.
-
-1. Open the app. The first screen is the terminal connection. Android asks for permission to reach devices on the
-   local network: allow it, or the app cannot find or reach the terminal.
-2. Pick the terminal from the scan, or enter its address, port (4370) and comm key (0 when none is set), then Connect.
-3. The data is downloaded once and kept on the phone. A refresh downloads it again. If the terminal cannot be reached,
-   the saved copy stays on screen with an offline notice. Saved data is excluded from backup and device transfer.
-
-Writing a record (the danger zone) needs a screen lock on the phone (PIN, pattern or password). Each write asks for
-it first (fingerprint or face if enrolled), and with no screen lock set the app writes nothing.
 
 ## Development rule: read-only, no punches
 
