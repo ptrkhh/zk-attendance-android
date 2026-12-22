@@ -1,7 +1,13 @@
-# zk-attendance-android
+# ZK Attendance
 
-Sideloaded Android app (Kotlin, Jetpack Compose) that talks directly to a ZKTeco attendance terminal.
-Modules: `:core` (pure Kotlin protocol and rules) and `:app` (Android UI).
+An Android app that connects directly to a ZKTeco attendance terminal over the local network. Browse attendance
+records on your phone, keep an offline copy, and review and write a manual punch when needed.
+
+[Download the latest APK](https://github.com/ptrkhh/zk-attendance-android/releases/latest)
+
+![ZK Attendance running with fictional sample data](docs/screenshot.png)
+
+Built with Kotlin and Jetpack Compose. Modules: `:core` (protocol and rules) and `:app` (Android UI).
 
 ## Toolchain (user space, no sudo)
 
