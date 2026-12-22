@@ -8,7 +8,11 @@ connects directly to a ZKTeco terminal on your local network and keeps a copy of
 
 <img src="docs/screenshot.png" alt="Today screen showing attendance for fictional people" width="320">
 
-*Real app screen; names and attendance records are fictional.*
+On a tablet, the dashboard puts today’s attendance beside the overview and trends.
+
+![Tablet dashboard showing fictional attendance data](docs/tablet.png)
+
+*Real app screens; names and attendance records are fictional.*
 
 ## Why ZK Attendance
 
